@@ -1,7 +1,7 @@
 # @Time :2022/9/30 16:49
 # @Version : V 0.1
 # @Author : Wang Yixiao
-# @File :test.py
+# @File :random_sampling.py
 # @desc :
 import numpy as np
 # import matplotlib.pyplot as plt

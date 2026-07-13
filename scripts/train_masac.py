@@ -5,9 +5,9 @@ import torch
 import time
 import os
 from argparse import ArgumentParser
-from env_rwd import Environment
-from Replay_Buffer import ReplayBuffer
-from Discrete_SAC_Agent import SACAgent
+from environment import Environment
+from memory import ReplayBuffer
+from model import SACAgent
 
 torch.cuda.manual_seed(seed=12)
 torch.set_printoptions(precision=4, sci_mode=True, linewidth=2048)
@@ -27,7 +27,7 @@ parser.add_argument('--LB_Am', type=float, default=6.0, help='LB of the amount o
 parser.add_argument('--UB_Am', type=float, default=9.0, help='UB of the amount of arrival task, Mbits/s')
 parser.add_argument('--noise_power', type=int, default=-114, help='N0 dBm')
 parser.add_argument('--transmission_power', type=int, default=20, help='transmission power,dBm, 100mW')
-parser.add_argument('--lambda_m', type=float, default=1000, help='processing density， cycles/bit')
+parser.add_argument('--lambda_m', type=float, default=1000, help='processing density, cycles/bit')
 parser.add_argument('--B', type=int, default=1, help='bandwidth, MHz')
 parser.add_argument('--g', type=int, default=4e-12, help='channel gain')
 parser.add_argument('--f_max', type=list, default=[9, 10, 11, 12, 14], help='the maximum cpu frequency, GHz')
@@ -84,12 +84,10 @@ parser.add_argument('--kappa', type=float, default=1e-27, help='the coefficient 
 parser.add_argument('--gamma', type=float, default=0.01, help='the threshold of the energy queue')
 args = parser.parse_args()
 print("============================================================================================")
-try:
-    os.mkdir(f'./{time.strftime("%m_%d", time.localtime())}')
-except FileExistsError:
-    print("已经创建" + f'{time.strftime("%m_%d", time.localtime())}')
-path = f'{time.strftime("%m_%d", time.localtime())}/{time.strftime("%H_%M_%S", time.localtime())}'
-os.mkdir(path)
+date_path = os.path.join("outputs", time.strftime("%m_%d", time.localtime()))
+os.makedirs(date_path, exist_ok=True)
+path = os.path.join(date_path, time.strftime("%H_%M_%S", time.localtime()))
+os.makedirs(path, exist_ok=False)
 print("path", path)
 argsDict = args.__dict__
 with open(path + '/setting.txt', 'w') as f:

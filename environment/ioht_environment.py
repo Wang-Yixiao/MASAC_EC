@@ -1,7 +1,7 @@
 # @Time :2022/7/21 11:19
 # @Version : V 0.1
 # @Author : Wang Yixiao
-# @File :test4.py
+# @File :ioht_environment.py
 # @desc : URLLC-constrain
 import torch
 import numpy as np

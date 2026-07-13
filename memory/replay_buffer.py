@@ -1,7 +1,7 @@
 # @Time :2022/8/12 17:25
 # @Version : V 0.1
 # @Author : Wang Yixiao
-# @File :Replay_Buffer.py
+# @File :replay_buffer.py
 # @desc :
 import numpy as np
 import torch
