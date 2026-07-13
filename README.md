@@ -44,7 +44,7 @@ This implementation follows the MASACDUA idea: using **multi-agent SAC-discrete*
   - virtual queues for URLLC constraint violation probability,
   - virtual queues for excess values and squared excess values.
 - Heuristic CPU resource allocation based on remote queue backlog and computation-energy penalty.
-- Training scripts that save parameter settings, training metrics, Excel summaries, and plots.
+- Structured experiment output with JSON configuration, CSV metrics, manifests, and plots.
 
 ---
 
@@ -56,6 +56,7 @@ This implementation follows the MASACDUA idea: using **multi-agent SAC-discrete*
 ├── environment/            # IoHT queues, rewards and CPU-resource simulation
 ├── memory/                 # Experience replay implementation
 ├── scripts/                # Executable training entry points
+├── utils/                  # Experiment directory and artifact persistence helpers
 ├── tests/                  # Automated model smoke tests
 ├── examples/               # Small standalone demonstrations
 ├── outputs/                # Generated experiment artifacts (git-ignored)
@@ -210,7 +211,7 @@ Main training script. It:
 
 - parses hyperparameters,
 - creates output folders,
-- saves settings to `setting.txt`,
+- saves immutable configuration and lifecycle metadata,
 - initializes environment and agents,
 - runs training episodes,
 - stores transitions into replay buffer,
@@ -220,14 +221,20 @@ Main training script. It:
 Generated outputs include:
 
 ```text
-setting.txt
-state.png
-loss.png
-reward.png
-*.xlsx
+outputs/masac/YYYY-MM-DD/HH-MM-SS-microseconds[_run-name]/
+├── config.json             # immutable command-line configuration
+├── manifest.json           # run status, timestamps and summary
+├── figures/
+│   ├── queue_state.png
+│   ├── losses.png
+│   └── reward.png
+└── metrics/
+    └── training_metrics.csv
 ```
 
-depending on which sections of the script are enabled.
+Files are written through `utils.ExperimentRun`. JSON and CSV artifacts use
+UTF-8, temporary files are atomically replaced, and run-directory name
+collisions are handled automatically.
 
 ### `scripts/train_light.py`
 
@@ -240,7 +247,7 @@ A lighter variant of the training script. Several metric-saving and plotting blo
 Create a Python environment and install the required packages:
 
 ```bash
-pip install numpy torch matplotlib pandas openpyxl
+pip install numpy torch matplotlib
 ```
 
 If you want to run on GPU, install the PyTorch version matching your CUDA version from the official PyTorch website.
@@ -259,6 +266,15 @@ By default, the script uses CUDA:
 
 ```bash
 python -m scripts.train_masac --device cuda
+```
+
+Choose an output root and readable run suffix when running experiments:
+
+```bash
+python -m scripts.train_masac \
+  --output-dir outputs \
+  --run-name arrival-ablation \
+  --device cuda
 ```
 
 To run on CPU:
@@ -347,26 +363,15 @@ python -m scripts.train_light --device cuda
 
 ## 9. Output Files
 
-Each run creates a timestamped directory:
+Each full MASAC run creates a structured timestamped directory:
 
 ```text
-MM_DD/HH_MM_SS/
+outputs/masac/YYYY-MM-DD/HH-MM-SS-microseconds[_run-name]/
 ```
 
-The script saves the current configuration to:
-
-```text
-setting.txt
-```
-
-When plotting and saving blocks are enabled, the script also saves:
-
-```text
-state.png     # queue / constraint-related curves
-loss.png      # actor, critic, alpha losses
-reward.png    # average return curve
-*.xlsx        # numerical training metrics
-```
+The lightweight entry point uses the same layout under `outputs/masac-light/`,
+but only writes configuration and lifecycle metadata. Use `--show-plots` with
+the full training entry point when interactive plot windows are desired.
 
 ---
 
@@ -374,11 +379,9 @@ reward.png    # average return curve
 
 The current code is a research prototype. Before using it for clean reproduction, check the following points:
 
-1. In `scripts/train_masac.py` and `scripts/train_light.py`, some argument types are not ideal for command-line usage. For example, `--taw` is declared as `int` but its default value is `0.1`; `--f_max` and `--p_av` are declared as `list`, which is inconvenient for direct CLI parsing.
-2. Some plotting and Excel-saving sections are commented out in `scripts/train_light.py`; enable them if full logging is needed.
-3. `examples/random_sampling.py` is only a random-number demonstration and is not part of the automated test suite.
-4. The current implementation uses fixed channel gain by default. If distance-based path loss is required, the commented channel model in `environment/ioht_environment.py` can be extended.
-5. MAA2C and MAPPO model implementations are available, but paper-level comparisons still require dedicated on-policy training and evaluation scripts.
+1. `examples/random_sampling.py` is only a random-number demonstration and is not part of the automated test suite.
+2. The current implementation uses fixed channel gain by default. If distance-based path loss is required, the commented channel model in `environment/ioht_environment.py` can be extended.
+3. MAA2C and MAPPO model implementations are available, but paper-level comparisons still require dedicated on-policy training and evaluation scripts.
 
 ---
 

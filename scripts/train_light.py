@@ -1,13 +1,11 @@
 from datetime import datetime
 import numpy as np
-import matplotlib.pyplot as plt
 import torch
-import time
-import os
 from argparse import ArgumentParser
 from environment import Environment
 from memory import ReplayBuffer
 from model import SACAgent
+from utils import ExperimentRun
 
 torch.cuda.manual_seed(seed=12)
 torch.set_printoptions(precision=4, sci_mode=True, linewidth=2048)
@@ -15,23 +13,25 @@ np.set_printoptions(precision=4, linewidth=2048)
 parser = ArgumentParser(description="Learning-Based Queuing Delay-Aware"
                                     "Task Offloading in Collaborative Networks")
 parser.add_argument("--device", type=str, default="cuda")
+parser.add_argument("--output-dir", type=str, default="outputs", help="root directory for experiment artifacts")
+parser.add_argument("--run-name", type=str, default=None, help="optional readable suffix for this run")
 
 """基础参数"""
 parser.add_argument('--T', type=int, default=100, help='number of time_steps')
 parser.add_argument('--M', type=int, default=6, help='number of UVs')
 parser.add_argument('--N', type=int, default=5, help='number of servers')
 parser.add_argument('--G', type=int, default=200, help='number of episodes')
-parser.add_argument('--taw', type=int, default=.1, help='the length of each time slot, s')
+parser.add_argument('--taw', type=float, default=.1, help='the length of each time slot, s')
 """环境参数"""
 parser.add_argument('--LB_Am', type=float, default=6.0, help='LB of the amount of arrival task, Mbits/s')
 parser.add_argument('--UB_Am', type=float, default=9.0, help='UB of the amount of arrival task, Mbits/s')
 parser.add_argument('--noise_power', type=int, default=-114, help='N0 dBm')
 parser.add_argument('--transmission_power', type=int, default=20, help='transmission power,dBm, 100mW')
 parser.add_argument('--lambda_m', type=float, default=1000, help='processing density, cycles/bit')
-parser.add_argument('--B', type=int, default=1, help='bandwidth, MHz')
-parser.add_argument('--g', type=int, default=4e-12, help='channel gain')
-parser.add_argument('--f_max', type=list, default=[9, 10, 11, 12, 14], help='the maximum cpu frequency, GHz')
-parser.add_argument('--p_av', type=list, default=[0.4, 0.6, 0.5, 0.7, 0.4], help='pre allocation of cpu resources')
+parser.add_argument('--B', type=float, default=1, help='bandwidth, MHz')
+parser.add_argument('--g', type=float, default=4e-12, help='channel gain')
+parser.add_argument('--f_max', type=float, nargs='+', default=[9, 10, 11, 12, 14], help='maximum CPU frequencies, GHz')
+parser.add_argument('--p_av', type=float, nargs='+', default=[0.4, 0.6, 0.5, 0.7, 0.4], help='CPU pre-allocation ratios')
 
 """URLLC参数"""
 parser.add_argument('--d_L', type=float, default=0.3, help='the threshold of average queuing delays '
@@ -84,17 +84,13 @@ parser.add_argument('--kappa', type=float, default=1e-27, help='the coefficient 
 parser.add_argument('--gamma', type=float, default=0.01, help='the threshold of the energy queue')
 args = parser.parse_args()
 print("============================================================================================")
-date_path = os.path.join("outputs", time.strftime("%m_%d", time.localtime()))
-os.makedirs(date_path, exist_ok=True)
-path = os.path.join(date_path, time.strftime("%H_%M_%S", time.localtime()))
-os.makedirs(path, exist_ok=False)
-print("path", path)
-argsDict = args.__dict__
-with open(path + '/setting.txt', 'w') as f:
-    f.writelines('------------------ start ------------------' + '\n')
-    for eachArg, value in argsDict.items():
-        f.writelines(eachArg + ' : ' + str(value) + '\n')
-    f.writelines('------------------- end -------------------')
+experiment = ExperimentRun.create(
+    output_dir=args.output_dir,
+    experiment_name="masac-light",
+    config=args,
+    run_name=args.run_name,
+)
+print("run directory:", experiment.run_dir)
 
 agent_results = []
 SAC_total = []
@@ -194,40 +190,14 @@ for run in range(args.G):
     # S_R.append(S_R_ep.sum(-1) / args.T)
     # W_R.append(W_R_ep.sum(-1) / args.T)
     # print(Return, np.array(Return))
-# save_file = path + f'/{time.strftime("%H_%M_%S", time.localtime())}.xlsx'
-# import pandas as pd
-#
-# # work = pd.ExcelWriter(path=save_file)
-# mean_data = pd.DataFrame({'Q_L': np.array(Q_L).mean(axis=1), 'P_L': np.array(P_L).mean(axis=1),
-#                           'S_L': np.array(S_L).mean(axis=1), 'W_L': np.array(W_L).mean(axis=1),
-#                           'H_R': np.array(H_R).mean(axis=1), 'P_R': np.array(P_R).mean(axis=1),
-#                           'S_R': np.array(S_R).mean(axis=1), 'W_R': np.array(W_R).mean(axis=1),
-#                           'Return': np.array(Return).mean(axis=1)})
-# mean_data.to_excel(save_file, index=False, header=True, sheet_name='df1', float_format='%.3f')
-
 end_time = datetime.now().replace(microsecond=0)
 print("Started training at (GMT) : ", start_time)
 print("Finished training at (GMT) : ", end_time)
 print("Total training time  : ", end_time - start_time)
-
-
-# n_results = args.T // args.R
-# results_mean = [np.mean([agent_result[n] for agent_result in agent_results]) for n in range(n_results)]
-# results_std = [np.std([agent_result[n] for agent_result in agent_results]) for n in range(n_results)]
-# mean_plus_std = [m + s for m, s in zip(results_mean, results_std)]
-# mean_minus_std = [m - s for m, s in zip(results_mean, results_std)]
-# # print("results_mean", len(results_mean), "results_std", len(results_std))
-# x_vals = list(range(len(results_mean)))
-# x_vals = [x_val * (args.R - 1) for x_val in x_vals]
-# # print("x_vals", x_vals)
-# ax = plt.gca()
-# ax.set_ylabel('Episode Score')
-# ax.set_xlabel('Training Episode')
-# ax.plot(x_vals, results_mean, label='Average Result', color='blue')
-# ax.plot(x_vals, mean_plus_std, color='blue', alpha=0.1)
-# ax.plot(x_vals, mean_minus_std, color='blue', alpha=0.1)
-# ax.fill_between(x_vals, y1=mean_minus_std, y2=mean_plus_std, alpha=0.1, color='blue')
-# plt.legend(loc='best')
-# plt.savefig(path + '/draw.png', dpi=128)
-# plt.show()
-
+experiment.finish(
+    {
+        "episodes": args.G,
+        "time_slots_per_episode": args.T,
+        "mean_return": float(np.mean(ep_r)) if args.G else None,
+    }
+)
